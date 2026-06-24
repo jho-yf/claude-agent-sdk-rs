@@ -1,0 +1,31 @@
+[package]
+name = "claude-agent-sdk"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Rust SDK for Claude Code CLI — programmatic access to Claude's agentic capabilities"
+license = "MIT"
+readme = "README.md"
+
+[features]
+default = ["core"]
+core = []
+tools = ["core"]
+session = ["tools"]
+enterprise = ["session"]
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "process", "io-util", "sync", "time", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures = "0.3"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+tracing = "0.1"
+tokio-util = { version = "0.7", features = ["codec"] }
+async-trait = "0.1"
+pin-project = "1"
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "process", "io-util", "sync", "time", "macros", "test-util"] }
