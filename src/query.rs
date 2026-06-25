@@ -108,15 +108,20 @@ impl Stream for QueryStream {
                         engine.start().await?;
                         engine.initialize().await?;
 
-                        // Send the prompt
+                        // Send the prompt (matching Python SDK format)
                         match prompt {
                             Prompt::Text(text) => {
-                                let prompt_json = serde_json::json!({
+                                let user_message = serde_json::json!({
                                     "type": "user",
-                                    "content": {"type": "text", "text": text}
+                                    "session_id": "",
+                                    "message": {
+                                        "role": "user",
+                                        "content": text
+                                    },
+                                    "parent_tool_use_id": null
                                 });
                                 let prompt_str =
-                                    serde_json::to_string(&prompt_json).map_err(|e| {
+                                    serde_json::to_string(&user_message).map_err(|e| {
                                         ClaudeSdkError::Connection(format!(
                                             "Failed to serialize prompt: {e}"
                                         ))

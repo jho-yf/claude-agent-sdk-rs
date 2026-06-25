@@ -49,20 +49,20 @@ pub enum ContentBlock {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct TextBlock {
     pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct ThinkingBlock {
     pub thinking: String,
     pub signature: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct ToolUseBlock {
     pub id: String,
     pub name: String,
@@ -70,7 +70,7 @@ pub struct ToolUseBlock {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct ToolResultBlock {
     pub tool_use_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -88,7 +88,7 @@ pub enum ToolResultContent {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct ServerToolUseBlock {
     pub id: String,
     pub name: ServerToolName,
@@ -96,7 +96,7 @@ pub struct ServerToolUseBlock {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct ServerToolResultBlock {
     pub tool_use_id: String,
     pub content: serde_json::Value,
@@ -107,8 +107,9 @@ pub struct ServerToolResultBlock {
 // ============================================================================
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct UserMessage {
+    #[serde(default)]
     pub content: UserMessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uuid: Option<String>,
@@ -116,6 +117,17 @@ pub struct UserMessage {
     pub parent_tool_use_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_use_result: Option<serde_json::Value>,
+    /// CLI may nest content inside a `message` object (same pattern as AssistantMessage)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<UserMessageInner>,
+}
+
+/// Inner message object from CLI for user messages.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UserMessageInner {
+    pub role: Option<String>,
+    #[serde(default)]
+    pub content: UserMessageContent,
 }
 
 /// User message content: plain text or content block list.
@@ -126,10 +138,18 @@ pub enum UserMessageContent {
     Blocks(Vec<ContentBlock>),
 }
 
+impl Default for UserMessageContent {
+    fn default() -> Self {
+        UserMessageContent::Blocks(vec![])
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct AssistantMessage {
+    #[serde(default)]
     pub content: Vec<ContentBlock>,
+    #[serde(default)]
     pub model: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_tool_use_id: Option<String>,
@@ -145,17 +165,34 @@ pub struct AssistantMessage {
     pub session_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uuid: Option<String>,
+    /// The raw message object from CLI (contains nested content)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<ClaudeMessage>,
+}
+
+/// Raw Claude API message object from CLI.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+
+pub struct ClaudeMessage {
+    pub id: Option<String>,
+    #[serde(rename = "type")]
+    pub msg_type: Option<String>,
+    pub role: Option<String>,
+    pub model: Option<String>,
+    #[serde(default)]
+    pub content: Vec<ContentBlock>,
+    pub usage: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct SystemMessage {
     pub subtype: String,
+    #[serde(default)]
     pub data: serde_json::Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct ResultMessage {
     pub subtype: String,
     pub duration_ms: u64,
@@ -188,7 +225,7 @@ pub struct ResultMessage {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct StreamEvent {
     pub uuid: String,
     pub session_id: String,
@@ -203,7 +240,7 @@ pub struct StreamEvent {
 
 /// Task started notification.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct TaskStartedMessage {
     pub subtype: String,
     pub data: serde_json::Value,
@@ -219,7 +256,7 @@ pub struct TaskStartedMessage {
 
 /// Task progress notification.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct TaskProgressMessage {
     pub subtype: String,
     pub data: serde_json::Value,
@@ -236,7 +273,7 @@ pub struct TaskProgressMessage {
 
 /// Task completed/failed/stopped notification.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct TaskNotificationMessage {
     pub subtype: String,
     pub data: serde_json::Value,
@@ -254,7 +291,7 @@ pub struct TaskNotificationMessage {
 
 /// Task updated notification. Background task status change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct TaskUpdatedMessage {
     pub subtype: String,
     pub data: serde_json::Value,
@@ -270,7 +307,7 @@ pub struct TaskUpdatedMessage {
 
 /// External storage mirror write failure notification.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct MirrorErrorMessage {
     pub subtype: String,
     pub data: serde_json::Value,
@@ -282,9 +319,10 @@ pub struct MirrorErrorMessage {
 
 /// Hook event notification.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct HookEventMessage {
     pub subtype: String,
+    #[serde(default)]
     pub data: serde_json::Value,
     #[serde(default)]
     pub hook_event_name: String,
@@ -299,7 +337,7 @@ pub struct HookEventMessage {
 // ============================================================================
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct RateLimitInfo {
     pub status: crate::types::RateLimitStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -319,7 +357,7 @@ pub struct RateLimitInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+
 pub struct RateLimitEvent {
     pub rate_limit_info: RateLimitInfo,
     pub uuid: String,

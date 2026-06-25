@@ -140,11 +140,11 @@ fn make_result_message(session_id: &str) -> serde_json::Value {
     serde_json::json!({
         "type": "result",
         "subtype": "completed",
-        "durationMs": 1000,
-        "durationApiMs": 500,
-        "isError": false,
-        "numTurns": 1,
-        "sessionId": session_id
+        "duration_ms": 1000,
+        "duration_api_ms": 500,
+        "is_error": false,
+        "num_turns": 1,
+        "session_id": session_id
     })
 }
 
@@ -160,10 +160,10 @@ fn make_system_message(subtype: &str) -> serde_json::Value {
         "type": "system",
         "subtype": subtype,
         "data": {},
-        "taskId": "task-123",
+        "task_id": "task-123",
         "description": "Test task",
         "uuid": "uuid-123",
-        "sessionId": "session-123"
+        "session_id": "session-123"
     })
 }
 
@@ -550,12 +550,12 @@ fn test_result_message_with_optional_fields() {
     let json = serde_json::json!({
         "type": "result",
         "subtype": "completed",
-        "durationMs": 5000,
-        "durationApiMs": 3000,
-        "isError": false,
-        "numTurns": 3,
-        "sessionId": "session-abc",
-        "totalCostUsd": 0.05,
+        "duration_ms": 5000,
+        "duration_api_ms": 3000,
+        "is_error": false,
+        "num_turns": 3,
+        "session_id": "session-abc",
+        "total_cost_usd": 0.05,
         "result": "Task completed successfully"
     });
 

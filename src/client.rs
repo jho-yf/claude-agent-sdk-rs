@@ -71,7 +71,7 @@ impl ClaudeSDKClient {
         engine.start().await?;
         engine.initialize().await?;
 
-        // Send initial prompt if provided
+        // Send initial prompt if provided (matching Python SDK format)
         if let Some(prompt) = prompt {
             let text = match prompt {
                 Prompt::Text(s) => s,
@@ -82,11 +82,16 @@ impl ClaudeSDKClient {
                 }
             };
 
-            let prompt_json = serde_json::json!({
+            let user_message = serde_json::json!({
                 "type": "user",
-                "content": {"type": "text", "text": text}
+                "session_id": "",
+                "message": {
+                    "role": "user",
+                    "content": text
+                },
+                "parent_tool_use_id": null
             });
-            let prompt_str = serde_json::to_string(&prompt_json).map_err(|e| {
+            let prompt_str = serde_json::to_string(&user_message).map_err(|e| {
                 ClaudeSdkError::Connection(format!("Failed to serialize prompt: {e}"))
             })?;
             engine.transport.write(&prompt_str).await?;
@@ -145,11 +150,16 @@ impl ClaudeSDKClient {
             }
         };
 
-        let prompt_json = serde_json::json!({
+        let user_message = serde_json::json!({
             "type": "user",
-            "content": {"type": "text", "text": text}
+            "session_id": _session_id,
+            "message": {
+                "role": "user",
+                "content": text
+            },
+            "parent_tool_use_id": null
         });
-        let prompt_str = serde_json::to_string(&prompt_json)
+        let prompt_str = serde_json::to_string(&user_message)
             .map_err(|e| ClaudeSdkError::Connection(format!("Failed to serialize prompt: {e}")))?;
 
         engine.transport.write(&prompt_str).await?;
