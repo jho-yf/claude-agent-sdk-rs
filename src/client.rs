@@ -131,11 +131,12 @@ impl ClaudeSDKClient {
 
         Ok(ResponseStream {
             inner: ReceiverStream { receiver: rx },
+            done: false,
         })
     }
 
     /// Send a subsequent query.
-    pub async fn query(&mut self, prompt: Prompt, _session_id: &str) -> Result<(), ClaudeSdkError> {
+    pub async fn query(&mut self, prompt: Prompt, session_id: &str) -> Result<(), ClaudeSdkError> {
         let engine = self
             .engine
             .as_mut()
@@ -152,7 +153,7 @@ impl ClaudeSDKClient {
 
         let user_message = serde_json::json!({
             "type": "user",
-            "session_id": _session_id,
+            "session_id": session_id,
             "message": {
                 "role": "user",
                 "content": text
@@ -220,6 +221,7 @@ impl Stream for MessageStream {
 pub struct ResponseStream {
     #[pin]
     inner: ReceiverStream<Result<Message, ClaudeSdkError>>,
+    done: bool,
 }
 
 impl Stream for ResponseStream {
@@ -227,11 +229,14 @@ impl Stream for ResponseStream {
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.project();
+        if *this.done {
+            return Poll::Ready(None);
+        }
         match this.inner.poll_next(cx) {
             Poll::Ready(Some(msg)) => {
                 let is_result = matches!(&msg, Ok(Message::Result(_)));
                 if is_result {
-                    return Poll::Ready(Some(msg));
+                    *this.done = true;
                 }
                 Poll::Ready(Some(msg))
             }

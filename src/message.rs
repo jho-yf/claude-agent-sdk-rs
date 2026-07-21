@@ -125,9 +125,29 @@ pub struct UserMessage {
 /// Inner message object from CLI for user messages.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UserMessageInner {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
     #[serde(default)]
     pub content: UserMessageContent,
+}
+
+impl UserMessage {
+    /// Get content blocks, handling the CLI's nested message format.
+    ///
+    /// The CLI may place content at the top level or nested inside `message.content`.
+    /// This method checks both locations and returns whichever has data.
+    pub fn content_blocks(&self) -> &UserMessageContent {
+        match &self.content {
+            UserMessageContent::Blocks(blocks) if blocks.is_empty() => {
+                if let Some(ref msg) = self.message {
+                    &msg.content
+                } else {
+                    &self.content
+                }
+            }
+            _ => &self.content,
+        }
+    }
 }
 
 /// User message content: plain text or content block list.
@@ -174,14 +194,45 @@ pub struct AssistantMessage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 
 pub struct ClaudeMessage {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    #[serde(rename = "type")]
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub msg_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default)]
     pub content: Vec<ContentBlock>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub usage: Option<serde_json::Value>,
+}
+
+impl AssistantMessage {
+    /// Get content blocks, handling the CLI's nested message format.
+    ///
+    /// The CLI may place content at the top level or nested inside `message.content`.
+    /// This method checks both locations and returns whichever has data.
+    pub fn content_blocks(&self) -> &[ContentBlock] {
+        if !self.content.is_empty() {
+            &self.content
+        } else if let Some(ref msg) = self.message {
+            &msg.content
+        } else {
+            &[]
+        }
+    }
+
+    /// Get the model name, handling the CLI's nested message format.
+    pub fn effective_model(&self) -> &str {
+        if !self.model.is_empty() {
+            &self.model
+        } else if let Some(ref msg) = self.message {
+            msg.model.as_deref().unwrap_or("")
+        } else {
+            ""
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -210,7 +261,7 @@ pub struct ResultMessage {
     pub result: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub structured_output: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "modelUsage", skip_serializing_if = "Option::is_none")]
     pub model_usage: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub permission_denials: Option<Vec<serde_json::Value>>,
@@ -340,17 +391,17 @@ pub struct HookEventMessage {
 
 pub struct RateLimitInfo {
     pub status: crate::types::RateLimitStatus,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "resetsAt", skip_serializing_if = "Option::is_none")]
     pub resets_at: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "rateLimitType", skip_serializing_if = "Option::is_none")]
     pub rate_limit_type: Option<crate::types::RateLimitType>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub utilization: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "overageStatus", skip_serializing_if = "Option::is_none")]
     pub overage_status: Option<crate::types::RateLimitStatus>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "overageResetsAt", skip_serializing_if = "Option::is_none")]
     pub overage_resets_at: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "overageDisabledReason", skip_serializing_if = "Option::is_none")]
     pub overage_disabled_reason: Option<String>,
     #[serde(default)]
     pub raw: serde_json::Value,

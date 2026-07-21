@@ -3,182 +3,11 @@
 //! These tests verify the complete flow from query() to message parsing,
 //! using MockTransport to simulate CLI responses (matching Python SDK's test pattern).
 
-use std::collections::VecDeque;
-use std::pin::Pin;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll};
+mod common;
 
-use async_trait::async_trait;
 use claude_agent_sdk::*;
-use futures::Stream;
+use common::*;
 use futures::StreamExt;
-
-// ============================================================================
-// Mock Transport (same as integration tests)
-// ============================================================================
-
-struct MockTransport {
-    messages: Arc<Mutex<VecDeque<serde_json::Value>>>,
-    written: Arc<Mutex<Vec<String>>>,
-    connected: bool,
-}
-
-impl MockTransport {
-    fn new(messages: Vec<serde_json::Value>) -> Self {
-        Self {
-            messages: Arc::new(Mutex::new(VecDeque::from(messages))),
-            written: Arc::new(Mutex::new(Vec::new())),
-            connected: false,
-        }
-    }
-}
-
-struct MockMessageStream {
-    messages: Arc<Mutex<VecDeque<serde_json::Value>>>,
-}
-
-impl Stream for MockMessageStream {
-    type Item = Result<serde_json::Value, ClaudeSdkError>;
-
-    fn poll_next(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let mut msgs = self.messages.lock().unwrap();
-        if let Some(msg) = msgs.pop_front() {
-            Poll::Ready(Some(Ok(msg)))
-        } else {
-            Poll::Ready(None)
-        }
-    }
-}
-
-#[async_trait]
-impl Transport for MockTransport {
-    async fn connect(&mut self) -> Result<(), ClaudeSdkError> {
-        self.connected = true;
-        Ok(())
-    }
-
-    async fn write(&mut self, data: &str) -> Result<(), ClaudeSdkError> {
-        self.written.lock().unwrap().push(data.to_string());
-
-        // Auto-respond to control requests
-        if let Ok(json) = serde_json::from_str::<serde_json::Value>(data) {
-            if json.get("type").and_then(|v| v.as_str()) == Some("control_request") {
-                if let Some(subtype) = json
-                    .get("request")
-                    .and_then(|r| r.get("subtype"))
-                    .and_then(|v| v.as_str())
-                {
-                    let request_id = json
-                        .get("request_id")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("");
-                    let response = match subtype {
-                        "initialize" => serde_json::json!({
-                            "type": "control_response",
-                            "response": {
-                                "subtype": "success",
-                                "request_id": request_id,
-                                "response": {"commands": []}
-                            }
-                        }),
-                        _ => serde_json::json!({
-                            "type": "control_response",
-                            "response": {
-                                "subtype": "success",
-                                "request_id": request_id,
-                                "response": null
-                            }
-                        }),
-                    };
-                    self.messages.lock().unwrap().push_back(response);
-                }
-            }
-        }
-
-        Ok(())
-    }
-
-    fn read_messages(
-        &mut self,
-    ) -> Pin<Box<dyn Stream<Item = Result<serde_json::Value, ClaudeSdkError>> + Send>> {
-        Box::pin(MockMessageStream {
-            messages: self.messages.clone(),
-        })
-    }
-
-    async fn close(&mut self) -> Result<(), ClaudeSdkError> {
-        self.connected = false;
-        Ok(())
-    }
-
-    fn is_ready(&self) -> bool {
-        self.connected
-    }
-
-    async fn end_input(&mut self) -> Result<(), ClaudeSdkError> {
-        Ok(())
-    }
-}
-
-// ============================================================================
-// Helper functions (matching Python SDK test patterns)
-// ============================================================================
-
-fn make_assistant_message(text: &str, model: &str) -> serde_json::Value {
-    serde_json::json!({
-        "type": "assistant",
-        "content": [{"type": "text", "text": text}],
-        "model": model
-    })
-}
-
-fn make_result_message(session_id: &str, cost_usd: f64) -> serde_json::Value {
-    serde_json::json!({
-        "type": "result",
-        "subtype": "success",
-        "duration_ms": 1000,
-        "duration_api_ms": 800,
-        "is_error": false,
-        "num_turns": 1,
-        "session_id": session_id,
-        "total_cost_usd": cost_usd
-    })
-}
-
-fn make_tool_use_message(tool_name: &str, tool_id: &str, input: serde_json::Value) -> serde_json::Value {
-    serde_json::json!({
-        "type": "assistant",
-        "content": [{
-            "type": "tool_use",
-            "id": tool_id,
-            "name": tool_name,
-            "input": input
-        }],
-        "model": "claude-sonnet-4-6"
-    })
-}
-
-fn make_tool_result_message(tool_id: &str, content: &str) -> serde_json::Value {
-    serde_json::json!({
-        "type": "user",
-        "content": [{
-            "type": "tool_result",
-            "tool_use_id": tool_id,
-            "content": content
-        }]
-    })
-}
-
-fn make_thinking_message(thinking: &str, text: &str) -> serde_json::Value {
-    serde_json::json!({
-        "type": "assistant",
-        "content": [
-            {"type": "thinking", "thinking": thinking, "signature": "sig123"},
-            {"type": "text", "text": text}
-        ],
-        "model": "claude-sonnet-4-6"
-    })
-}
 
 // ============================================================================
 // E2E Tests (matching Python SDK test patterns)
@@ -433,14 +262,14 @@ async fn test_query_with_configuration() {
 
 #[tokio::test]
 async fn test_query_with_rate_limit_event() {
-    // Test query with rate limit event
+    // Test query with rate limit event using camelCase wire format (matching real CLI)
     let messages = vec![
         serde_json::json!({
             "type": "rate_limit_event",
             "rate_limit_info": {
                 "status": "allowed",
-                "resets_at": 1234567890,
-                "rate_limit_type": "five_hour",
+                "resetsAt": 1234567890,
+                "rateLimitType": "five_hour",
                 "utilization": 0.5
             },
             "uuid": "uuid-rl",
@@ -459,7 +288,18 @@ async fn test_query_with_rate_limit_event() {
     }
 
     assert_eq!(results.len(), 3);
-    assert!(matches!(&results[0], Message::RateLimitEvent(_)));
+    match &results[0] {
+        Message::RateLimitEvent(r) => {
+            // Verify camelCase fields are properly deserialized via aliases
+            assert_eq!(r.rate_limit_info.resets_at, Some(1234567890));
+            assert_eq!(
+                r.rate_limit_info.rate_limit_type,
+                Some(claude_agent_sdk::RateLimitType::FiveHour)
+            );
+            assert_eq!(r.rate_limit_info.utilization, Some(0.5));
+        }
+        _ => panic!("Expected RateLimitEvent"),
+    }
 }
 
 #[tokio::test]

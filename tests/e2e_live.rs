@@ -60,15 +60,7 @@ async fn test_live_simple_query() {
     while let Some(msg) = stream.next().await {
         match msg {
             Ok(Message::Assistant(a)) => {
-                // Content may be in a.content or a.message.content
-                let content = if !a.content.is_empty() {
-                    &a.content
-                } else if let Some(ref msg) = a.message {
-                    &msg.content
-                } else {
-                    &vec![]
-                };
-                for block in content {
+                for block in a.content_blocks() {
                     if let ContentBlock::Text(text) = block {
                         assistant_text.push_str(&text.text);
                         println!("📥 Assistant: {}", text.text);
@@ -139,15 +131,7 @@ async fn test_live_tool_use() {
     while let Some(msg) = stream.next().await {
         match msg {
             Ok(Message::Assistant(a)) => {
-                // Check both a.content and a.message.content
-                let content = if !a.content.is_empty() {
-                    &a.content
-                } else if let Some(ref msg) = a.message {
-                    &msg.content
-                } else {
-                    &vec![]
-                };
-                for block in content {
+                for block in a.content_blocks() {
                     match block {
                         ContentBlock::ToolUse(t) => {
                             saw_tool_use = true;

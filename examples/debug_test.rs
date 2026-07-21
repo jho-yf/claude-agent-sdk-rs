@@ -26,26 +26,13 @@ async fn main() {
         count += 1;
         match msg {
             Ok(Message::Assistant(a)) => {
-                println!("Assistant #{}: model={}", count, a.model);
-                for block in &a.content {
+                println!("Assistant #{}: model={}", count, a.effective_model());
+                for block in a.content_blocks() {
                     match block {
                         ContentBlock::Text(t) => println!("  Text: {}", t.text),
                         ContentBlock::Thinking(t) => println!("  Thinking: {}...", &t.thinking[..50.min(t.thinking.len())]),
                         ContentBlock::ToolUse(t) => println!("  ToolUse: {}({})", t.name, t.input),
                         _ => println!("  Other: {:?}", block),
-                    }
-                }
-                // Check if content is in the message field
-                if a.content.is_empty() {
-                    if let Some(ref msg) = a.message {
-                        println!("  (content from message field)");
-                        for block in &msg.content {
-                            match block {
-                                ContentBlock::Text(t) => println!("  Text: {}", t.text),
-                                ContentBlock::Thinking(t) => println!("  Thinking: {}...", &t.thinking[..50.min(t.thinking.len())]),
-                                _ => println!("  Other: {:?}", block),
-                            }
-                        }
                     }
                 }
             }
